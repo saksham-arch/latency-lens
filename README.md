@@ -40,9 +40,12 @@ separate successful-response latency from error-path behavior, but both scopes
 should be inspected rather than using one to conceal the other.
 
 Error responses (status 400 and above) also have their own count, median, and
-nearest-rank p95. These fields are `null` when no error was observed. Error
-latency can be unusually short because a request failed early, or unusually
-long because it timed out; it describes the failure path but does not by itself
+nearest-rank p95. These fields are `null` when no error was observed. Summaries
+also include a server-error-only p95, which is `null` when no 5xx response was
+observed. This keeps slow 4xx responses from obscuring the 5xx tail while
+retaining the broader error view. Error latency can be unusually short because
+a request failed early, or unusually long because it timed out; it describes
+the failure path but does not by itself
 identify the cause or severity of a failure.
 `--budget-scope error` evaluates the caller-supplied threshold against only
 error-response count and p95. It reports `insufficient_samples` when no errors

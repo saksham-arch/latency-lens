@@ -34,6 +34,7 @@ class RouteSummary:
     error_p95_ms: Optional[float]
     client_error_count: int
     server_error_count: int
+    server_error_p95_ms: Optional[float]
     client_error_rate: float
     server_error_rate: float
 
@@ -81,6 +82,9 @@ def summarize_routes(events: Iterable[RequestEvent]) -> list[RouteSummary]:
         )
         client_errors = sum(400 <= event.status < 500 for event in route_events)
         server_errors = sum(event.status >= 500 for event in route_events)
+        server_error_durations = sorted(
+            event.duration_ms for event in route_events if event.status >= 500
+        )
         summaries.append(
             RouteSummary(
                 route=route,
@@ -108,6 +112,13 @@ def summarize_routes(events: Iterable[RequestEvent]) -> list[RouteSummary]:
                 ),
                 client_error_count=client_errors,
                 server_error_count=server_errors,
+                server_error_p95_ms=(
+                    server_error_durations[
+                        ceil(0.95 * len(server_error_durations)) - 1
+                    ]
+                    if server_error_durations
+                    else None
+                ),
                 client_error_rate=client_errors / len(route_events),
                 server_error_rate=server_errors / len(route_events),
             )

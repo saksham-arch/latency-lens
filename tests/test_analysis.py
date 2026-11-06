@@ -23,6 +23,7 @@ class RouteSummaryTests(unittest.TestCase):
         self.assertEqual(a.error_p95_ms, 20)
         self.assertEqual(a.client_error_count, 1)
         self.assertEqual(a.server_error_count, 1)
+        self.assertEqual(a.server_error_p95_ms, 20)
         self.assertEqual(a.client_error_rate, 0.25)
         self.assertEqual(a.server_error_rate, 0.25)
         self.assertEqual(a.error_rate, a.server_error_rate)
@@ -38,6 +39,7 @@ class RouteSummaryTests(unittest.TestCase):
         self.assertEqual(summary.error_p95_ms, 12)
         self.assertEqual(summary.client_error_count, 1)
         self.assertEqual(summary.server_error_count, 1)
+        self.assertEqual(summary.server_error_p95_ms, 12)
         self.assertIsNone(summary.non_error_median_ms)
         self.assertIsNone(summary.non_error_p95_ms)
 
@@ -47,6 +49,14 @@ class RouteSummaryTests(unittest.TestCase):
         self.assertEqual(summary.error_count, 0)
         self.assertIsNone(summary.error_median_ms)
         self.assertIsNone(summary.error_p95_ms)
+        self.assertIsNone(summary.server_error_p95_ms)
+
+    def test_server_error_tail_excludes_client_errors(self) -> None:
+        summary = summarize_routes(
+            [RequestEvent("GET /", 500, 404), RequestEvent("GET /", 50, 503)]
+        )[0]
+        self.assertEqual(summary.error_p95_ms, 500)
+        self.assertEqual(summary.server_error_p95_ms, 50)
 
     def test_empty_input_has_no_summaries(self) -> None:
         self.assertEqual(summarize_routes([]), [])
