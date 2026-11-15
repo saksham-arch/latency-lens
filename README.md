@@ -51,3 +51,6 @@ identify the cause or severity of a failure.
 error-response count and p95. It reports `insufficient_samples` when no errors
 or too few errors were observed. This can characterize a failure path, but it
 does not make errors acceptable or turn their latency into a service objective.
+`--budget-scope server_error` narrows that evaluation to 5xx responses. The
+summary also includes their median latency. A route with no 5xx observations
+reports `insufficient_samples`; a fast error path is still an error.

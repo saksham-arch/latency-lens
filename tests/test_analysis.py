@@ -23,6 +23,7 @@ class RouteSummaryTests(unittest.TestCase):
         self.assertEqual(a.error_p95_ms, 20)
         self.assertEqual(a.client_error_count, 1)
         self.assertEqual(a.server_error_count, 1)
+        self.assertEqual(a.server_error_median_ms, 20)
         self.assertEqual(a.server_error_p95_ms, 20)
         self.assertEqual(a.client_error_rate, 0.25)
         self.assertEqual(a.server_error_rate, 0.25)
@@ -50,6 +51,18 @@ class RouteSummaryTests(unittest.TestCase):
         self.assertIsNone(summary.error_median_ms)
         self.assertIsNone(summary.error_p95_ms)
         self.assertIsNone(summary.server_error_p95_ms)
+        self.assertIsNone(summary.server_error_median_ms)
+
+    def test_server_error_budget_excludes_client_errors(self) -> None:
+        summary = summarize_routes(
+            [RequestEvent("GET /", 500, 404), RequestEvent("GET /", 50, 503)]
+        )
+        evaluation = evaluate_budgets(
+            summary, 100, minimum_samples=1, scope="server_error"
+        )[0]
+        self.assertEqual(evaluation.sample_count, 1)
+        self.assertEqual(evaluation.observed_p95_ms, 50)
+        self.assertEqual(evaluation.status, "within_budget")
 
     def test_server_error_tail_excludes_client_errors(self) -> None:
         summary = summarize_routes(
