@@ -14,11 +14,22 @@ def load_events(path: Path) -> list[RequestEvent]:
                 continue
             try:
                 payload = json.loads(line)
+                if not isinstance(payload, dict):
+                    raise ValueError("event must be an object")
+                route = payload["route"]
+                duration = payload["duration_ms"]
+                status = payload["status"]
+                if not isinstance(route, str):
+                    raise ValueError("route must be a string")
+                if type(duration) not in (int, float):
+                    raise ValueError("duration_ms must be a number")
+                if type(status) is not int:
+                    raise ValueError("status must be an integer")
                 events.append(
                     RequestEvent(
-                        route=str(payload["route"]),
-                        duration_ms=float(payload["duration_ms"]),
-                        status=int(payload["status"]),
+                        route=route,
+                        duration_ms=duration,
+                        status=status,
                     )
                 )
             except (KeyError, TypeError, ValueError, json.JSONDecodeError) as error:

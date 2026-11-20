@@ -4,7 +4,9 @@ Dependency-free tools for turning request timing events into inspectable route
 summaries. The first increment reads JSON Lines events and reports count,
 median, nearest-rank p95, maximum latency, and error rate for each route.
 
-Each input line must contain `route`, `duration_ms`, and `status`:
+Each input line must contain `route`, `duration_ms`, and `status`.
+The loader requires a string route, numeric duration, and integer status. It
+rejects strings and booleans in numeric fields rather than coercing them.
 
 ```json
 {"route":"GET /items","duration_ms":12.4,"status":200}
