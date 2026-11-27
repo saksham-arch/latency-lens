@@ -6,6 +6,15 @@ from pathlib import Path
 from .analysis import RequestEvent, evaluate_budgets, summarize_routes
 
 
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields: dict[str, object] = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError(f"duplicate field {name!r}")
+        fields[name] = value
+    return fields
+
+
 def load_events(path: Path) -> list[RequestEvent]:
     events: list[RequestEvent] = []
     with path.open(encoding="utf-8") as source:
@@ -13,7 +22,7 @@ def load_events(path: Path) -> list[RequestEvent]:
             if not line.strip():
                 continue
             try:
-                payload = json.loads(line)
+                payload = json.loads(line, object_pairs_hook=_unique_fields)
                 if not isinstance(payload, dict):
                     raise ValueError("event must be an object")
                 route = payload["route"]

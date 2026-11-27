@@ -7,6 +7,8 @@ median, nearest-rank p95, maximum latency, and error rate for each route.
 Each input line must contain `route`, `duration_ms`, and `status`.
 The loader requires a string route, numeric duration, and integer status. It
 rejects strings and booleans in numeric fields rather than coercing them.
+Duplicate JSON fields are rejected because taking the last value can silently
+change a route, duration, or status.
 
 ```json
 {"route":"GET /items","duration_ms":12.4,"status":200}

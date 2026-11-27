@@ -7,6 +7,17 @@ from latency_lens.__main__ import load_events
 
 
 class EventLoaderTests(unittest.TestCase):
+    def test_rejects_duplicate_json_fields_with_line_number(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "requests.jsonl"
+            path.write_text(
+                '{"route":"GET /","duration_ms":1,"status":200}\n'
+                '{"route":"GET /","duration_ms":10,"status":200,"status":500}\n',
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "line 2: duplicate field 'status'"):
+                load_events(path)
+
     def test_rejects_coerced_field_types_with_line_number(self) -> None:
         invalid = (
             '{"route": 7, "duration_ms": 10, "status": 200}',
