@@ -19,6 +19,7 @@ PYTHONPATH=src python3 -m latency_lens requests.jsonl
 PYTHONPATH=src python3 -m latency_lens requests.jsonl --budget-ms 250 --minimum-samples 20
 PYTHONPATH=src python3 -m latency_lens requests.jsonl --budget-ms 250 --budget-scope non_error
 PYTHONPATH=src python3 -m latency_lens requests.jsonl --budget-ms 250 --budget-scope error
+PYTHONPATH=src python3 -m latency_lens requests.jsonl --budget-ms 250 --budget-scope client_error
 PYTHONPATH=src python3 -m unittest discover -s tests
 ```
 
@@ -58,3 +59,7 @@ does not make errors acceptable or turn their latency into a service objective.
 `--budget-scope server_error` narrows that evaluation to 5xx responses. The
 summary also includes their median latency. A route with no 5xx observations
 reports `insufficient_samples`; a fast error path is still an error.
+`--budget-scope client_error` evaluates 4xx responses separately, using their
+own count and nearest-rank p95. The summary includes their median too. A route
+with no 4xx responses reports `insufficient_samples`; this scope helps inspect
+caller-error behavior without mixing it with 5xx failures.

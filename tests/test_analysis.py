@@ -1,12 +1,39 @@
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from latency_lens import RequestEvent, evaluate_budgets, summarize_routes
-from latency_lens.__main__ import load_events
+from latency_lens.__main__ import load_events, main
 
 
 class EventLoaderTests(unittest.TestCase):
+    def test_cli_exposes_client_error_budget_scope(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "requests.jsonl"
+            path.write_text(
+                '{"route":"GET /","duration_ms":80,"status":404}\n'
+                '{"route":"GET /","duration_ms":500,"status":503}\n',
+                encoding="utf-8",
+            )
+            output = StringIO()
+            with patch(
+                "sys.argv",
+                [
+                    "latency-lens", str(path), "--budget-ms", "100",
+                    "--minimum-samples", "1", "--budget-scope", "client_error",
+                ],
+            ), redirect_stdout(output):
+                main()
+
+        budget = json.loads(output.getvalue())[0]["budget"]
+        self.assertEqual(budget["scope"], "client_error")
+        self.assertEqual(budget["observed_p95_ms"], 80)
+        self.assertEqual(budget["status"], "within_budget")
+
     def test_rejects_duplicate_json_fields_with_line_number(self) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "requests.jsonl"
@@ -68,6 +95,8 @@ class RouteSummaryTests(unittest.TestCase):
         self.assertEqual(a.error_median_ms, 16)
         self.assertEqual(a.error_p95_ms, 20)
         self.assertEqual(a.client_error_count, 1)
+        self.assertEqual(a.client_error_median_ms, 12)
+        self.assertEqual(a.client_error_p95_ms, 12)
         self.assertEqual(a.server_error_count, 1)
         self.assertEqual(a.server_error_median_ms, 20)
         self.assertEqual(a.server_error_p95_ms, 20)
@@ -96,6 +125,8 @@ class RouteSummaryTests(unittest.TestCase):
         self.assertEqual(summary.error_count, 0)
         self.assertIsNone(summary.error_median_ms)
         self.assertIsNone(summary.error_p95_ms)
+        self.assertIsNone(summary.client_error_median_ms)
+        self.assertIsNone(summary.client_error_p95_ms)
         self.assertIsNone(summary.server_error_p95_ms)
         self.assertIsNone(summary.server_error_median_ms)
 
@@ -109,6 +140,32 @@ class RouteSummaryTests(unittest.TestCase):
         self.assertEqual(evaluation.sample_count, 1)
         self.assertEqual(evaluation.observed_p95_ms, 50)
         self.assertEqual(evaluation.status, "within_budget")
+
+    def test_client_error_budget_excludes_server_errors(self) -> None:
+        summaries = summarize_routes(
+            [
+                RequestEvent("GET /", 50, 404),
+                RequestEvent("GET /", 60, 429),
+                RequestEvent("GET /", 500, 503),
+            ]
+        )
+        evaluation = evaluate_budgets(
+            summaries, 100, minimum_samples=2, scope="client_error"
+        )[0]
+
+        self.assertEqual(evaluation.sample_count, 2)
+        self.assertEqual(evaluation.observed_p95_ms, 60)
+        self.assertEqual(evaluation.status, "within_budget")
+        self.assertEqual(summaries[0].client_error_median_ms, 55)
+
+    def test_client_error_budget_reports_no_samples(self) -> None:
+        summaries = summarize_routes([RequestEvent("GET /", 10, 200)])
+        evaluation = evaluate_budgets(
+            summaries, 100, minimum_samples=1, scope="client_error"
+        )[0]
+        self.assertEqual(evaluation.status, "insufficient_samples")
+        self.assertEqual(evaluation.sample_count, 0)
+        self.assertIsNone(evaluation.observed_p95_ms)
 
     def test_server_error_tail_excludes_client_errors(self) -> None:
         summary = summarize_routes(

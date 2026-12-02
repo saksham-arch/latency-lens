@@ -33,6 +33,8 @@ class RouteSummary:
     error_median_ms: Optional[float]
     error_p95_ms: Optional[float]
     client_error_count: int
+    client_error_median_ms: Optional[float]
+    client_error_p95_ms: Optional[float]
     server_error_count: int
     server_error_median_ms: Optional[float]
     server_error_p95_ms: Optional[float]
@@ -82,6 +84,9 @@ def summarize_routes(events: Iterable[RequestEvent]) -> list[RouteSummary]:
             ceil(0.95 * len(error_durations)) - 1 if error_durations else None
         )
         client_errors = sum(400 <= event.status < 500 for event in route_events)
+        client_error_durations = sorted(
+            event.duration_ms for event in route_events if 400 <= event.status < 500
+        )
         server_errors = sum(event.status >= 500 for event in route_events)
         server_error_durations = sorted(
             event.duration_ms for event in route_events if event.status >= 500
@@ -112,6 +117,16 @@ def summarize_routes(events: Iterable[RequestEvent]) -> list[RouteSummary]:
                     else None
                 ),
                 client_error_count=client_errors,
+                client_error_median_ms=(
+                    median(client_error_durations) if client_error_durations else None
+                ),
+                client_error_p95_ms=(
+                    client_error_durations[
+                        ceil(0.95 * len(client_error_durations)) - 1
+                    ]
+                    if client_error_durations
+                    else None
+                ),
                 server_error_count=server_errors,
                 server_error_median_ms=(
                     median(server_error_durations) if server_error_durations else None
@@ -141,7 +156,7 @@ def evaluate_budgets(
         raise ValueError("budget_ms must be finite and positive")
     if minimum_samples < 1:
         raise ValueError("minimum_samples must be positive")
-    if scope not in {"all", "non_error", "error", "server_error"}:
+    if scope not in {"all", "non_error", "error", "client_error", "server_error"}:
         raise ValueError("invalid budget scope")
     evaluations: list[BudgetEvaluation] = []
     for summary in summaries:
@@ -154,6 +169,9 @@ def evaluate_budgets(
         elif scope == "error":
             sample_count = summary.error_count
             observed_p95_ms = summary.error_p95_ms
+        elif scope == "client_error":
+            sample_count = summary.client_error_count
+            observed_p95_ms = summary.client_error_p95_ms
         else:
             sample_count = summary.server_error_count
             observed_p95_ms = summary.server_error_p95_ms

@@ -53,7 +53,7 @@ def main() -> None:
     parser.add_argument("--minimum-samples", type=int, default=20)
     parser.add_argument(
         "--budget-scope",
-        choices=("all", "non_error", "error", "server_error"),
+        choices=("all", "non_error", "error", "client_error", "server_error"),
         default="all",
         help="responses used for budget sample count and p95",
     )
