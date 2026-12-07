@@ -11,6 +11,50 @@ from latency_lens.__main__ import load_events, main
 
 
 class EventLoaderTests(unittest.TestCase):
+    def test_cli_filters_to_exact_route_before_budget_evaluation(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "requests.jsonl"
+            path.write_text(
+                '{"route":"GET /items","duration_ms":20,"status":200}\n'
+                '{"route":"GET /items/:id","duration_ms":400,"status":200}\n',
+                encoding="utf-8",
+            )
+            output = StringIO()
+            with patch(
+                "sys.argv",
+                [
+                    "latency-lens",
+                    str(path),
+                    "--route",
+                    "GET /items",
+                    "--budget-ms",
+                    "100",
+                    "--minimum-samples",
+                    "1",
+                ],
+            ), redirect_stdout(output):
+                main()
+
+        payload = json.loads(output.getvalue())
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]["route"], "GET /items")
+        self.assertEqual(payload[0]["budget"]["status"], "within_budget")
+
+    def test_cli_returns_empty_array_when_route_is_absent(self) -> None:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "requests.jsonl"
+            path.write_text(
+                '{"route":"GET /items","duration_ms":20,"status":200}\n',
+                encoding="utf-8",
+            )
+            output = StringIO()
+            with patch(
+                "sys.argv", ["latency-lens", str(path), "--route", "GET /missing"]
+            ), redirect_stdout(output):
+                main()
+
+        self.assertEqual(json.loads(output.getvalue()), [])
+
     def test_cli_exposes_client_error_budget_scope(self) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "requests.jsonl"

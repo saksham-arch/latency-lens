@@ -20,11 +20,16 @@ PYTHONPATH=src python3 -m latency_lens requests.jsonl --budget-ms 250 --minimum-
 PYTHONPATH=src python3 -m latency_lens requests.jsonl --budget-ms 250 --budget-scope non_error
 PYTHONPATH=src python3 -m latency_lens requests.jsonl --budget-ms 250 --budget-scope error
 PYTHONPATH=src python3 -m latency_lens requests.jsonl --budget-ms 250 --budget-scope client_error
+PYTHONPATH=src python3 -m latency_lens requests.jsonl --route 'GET /items' --budget-ms 250
 PYTHONPATH=src python3 -m unittest discover -s tests
 ```
 
 The output is descriptive. It does not establish an SLO or statistical
 significance, and low-volume routes should be interpreted cautiously.
+`--route` selects one exact route name before aggregation and budget evaluation.
+It returns an empty array when no event matches. Route names should be stable
+templates (for example, `GET /items/:id`) rather than individual request URLs;
+otherwise the sample count for each route may be too small to interpret.
 Optional budget evaluation always uses a caller-supplied threshold and reports
 `insufficient_samples` until the configured sample floor is reached.
 It also reports signed `headroom_ms` (budget minus observed p95) and

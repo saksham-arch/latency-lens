@@ -49,6 +49,7 @@ def load_events(path: Path) -> list[RequestEvent]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Summarize request latency JSONL")
     parser.add_argument("path", type=Path)
+    parser.add_argument("--route", help="report only this exact route name")
     parser.add_argument("--budget-ms", type=float)
     parser.add_argument("--minimum-samples", type=int, default=20)
     parser.add_argument(
@@ -58,7 +59,10 @@ def main() -> None:
         help="responses used for budget sample count and p95",
     )
     args = parser.parse_args()
-    summaries = summarize_routes(load_events(args.path))
+    events = load_events(args.path)
+    if args.route is not None:
+        events = [event for event in events if event.route == args.route]
+    summaries = summarize_routes(events)
     payload = [asdict(item) for item in summaries]
     if args.budget_ms is not None:
         evaluations = evaluate_budgets(
