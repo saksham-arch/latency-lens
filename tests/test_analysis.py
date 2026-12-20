@@ -11,6 +11,17 @@ from latency_lens.__main__ import load_events, main
 
 
 class EventLoaderTests(unittest.TestCase):
+    def test_direct_event_rejects_coerced_fields(self) -> None:
+        invalid = [
+            (1, 2.0, 200),
+            ("GET /", True, 200),
+            ("GET /", "2", 200),
+            ("GET /", 2.0, 200.0),
+        ]
+        for fields in invalid:
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                RequestEvent(*fields)
+
     def test_cli_filters_to_exact_route_before_budget_evaluation(self) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "requests.jsonl"

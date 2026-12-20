@@ -11,10 +11,14 @@ class RequestEvent:
     status: int
 
     def __post_init__(self) -> None:
-        if not self.route.strip():
-            raise ValueError("route must not be empty")
+        if not isinstance(self.route, str) or not self.route.strip():
+            raise ValueError("route must be a non-empty string")
+        if type(self.duration_ms) not in (int, float):
+            raise ValueError("duration_ms must be numeric")
         if not isfinite(self.duration_ms) or self.duration_ms < 0:
             raise ValueError("duration_ms must be finite and non-negative")
+        if type(self.status) is not int:
+            raise ValueError("status must be an integer")
         if not 100 <= self.status <= 599:
             raise ValueError("status must be between 100 and 599")
 
